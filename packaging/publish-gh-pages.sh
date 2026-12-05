@@ -2,7 +2,7 @@
 # packaging/publish-gh-pages.sh - assemble static GitHub Pages bundle
 #
 # Combines the multi-arch APT repository, optional RPM repository, release
-# downloads, SHA256SUMS, GPG public key, and a static index.html into
+# downloads, SHA256SUMS, GPG public key, and static index.html pages into
 # build/gh-pages/.
 #
 # Usage:
@@ -48,6 +48,54 @@ done
 
 PAGES_URL="${PAGES_URL%/}"
 
+write_html_page() {
+  local dest="$1" title="$2" body="$3"
+  cat > "$dest" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <style>
+    :root { color-scheme: dark light; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-width: 820px; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; }
+    h1, h2 { border-bottom: 1px solid #6664; padding-bottom: .3rem; }
+    pre { background: #1e2228; color: #e6edf3; padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; }
+    code { font-family: inherit; }
+    .meta { opacity: .75; }
+  </style>
+</head>
+<body>
+${body}
+</body>
+</html>
+EOF
+}
+
+build_dir_listing_html() {
+  local dir="$1" title="$2" lead="$3" extra="$4"
+  local items="" rel base size
+  while IFS= read -r f; do
+    [ -f "$f" ] || continue
+    rel="${f#"$dir/"}"
+    base="$(basename "$rel")"
+    [ "$base" = "index.html" ] && continue
+    size="$(wc -c < "$f" | tr -d '[:space:]')"
+    items="${items}    <li><a href=\"${rel}\">${rel}</a> <span class=\"meta\">(${size} bytes)</span></li>
+"
+  done < <(find "$dir" -maxdepth 6 -type f | LC_ALL=C sort)
+
+  write_html_page "$dir/index.html" "$title" \
+"  <h1>${title}</h1>
+  <p class=\"meta\"><a href=\"../\">&larr; Back to ${APP_NAME} v${APP_VERSION}</a></p>
+  <p>${lead}</p>
+${extra}
+  <h2>Files</h2>
+  <ul>
+${items}  </ul>"
+}
+
 rm -rf "$OUT"
 mkdir -p "$OUT/releases"
 touch "$OUT/.nojekyll"
@@ -92,7 +140,7 @@ for rpm_file in "${BUILD_DIR}/${PKG}-${APP_VERSION}-"*.noarch.rpm; do
   break
 done
 
-# Generate release checksums
+# Generate release checksums before writing releases/index.html
 (
   cd "$OUT/releases" || exit 1
   if command -v sha256sum >/dev/null 2>&1; then
@@ -109,37 +157,55 @@ done
   fi
 )
 
-cat > "$OUT/index.html" <<EOF
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${APP_NAME} v${APP_VERSION}</title>
-  <style>
-    :root { color-scheme: dark light; }
-    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-width: 820px; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; }
-    h1, h2 { border-bottom: 1px solid #6664; padding-bottom: .3rem; }
-    pre { background: #1e2228; color: #e6edf3; padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; }
-    code { font-family: inherit; }
-    .meta { opacity: .75; }
-  </style>
-</head>
-<body>
-  <h1>${APP_NAME}</h1>
-  <p class="meta">Version ${APP_VERSION} &middot; 5 rooms &middot; 25 levels &middot; Pure Bash + Unix tools</p>
+# Static directory index pages (GitHub Pages has no directory listing)
+build_dir_listing_html \
+  "$OUT/releases" \
+  "${APP_NAME} v${APP_VERSION} - Releases" \
+  "Release archives, Debian/RPM packages, GPG key, and SHA-256 checksums." \
+  ""
+
+if [ -d "$OUT/apt" ]; then
+  build_dir_listing_html \
+    "$OUT/apt" \
+    "${APP_NAME} - APT Repository" \
+    "Signed multi-architecture Debian/Ubuntu/Kali APT repository." \
+    "  <pre><code>sudo mkdir -p /etc/apt/keyrings
+curl -fsSL ${PAGES_URL}/key.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/${PKG}.gpg
+echo \"deb [signed-by=/etc/apt/keyrings/${PKG}.gpg] ${PAGES_URL}/apt stable main\" | sudo tee /etc/apt/sources.list.d/${PKG}.list
+sudo apt update &amp;&amp; sudo apt install -y ${PKG}</code></pre>"
+fi
+
+if [ -d "$OUT/rpm" ]; then
+  build_dir_listing_html \
+    "$OUT/rpm" \
+    "${APP_NAME} - RPM Repository" \
+    "Signed Fedora/RHEL/Rocky/openSUSE DNF repository." \
+    "  <pre><code>curl -fsSL ${PAGES_URL}/rpm/${PKG}.repo | sudo tee /etc/yum.repos.d/${PKG}.repo
+sudo dnf install -y ${PKG}</code></pre>"
+fi
+
+rpm_nav=""
+if [ -d "$OUT/rpm" ]; then
+  rpm_nav="    <li><a href=\"rpm/\">RPM repository</a></li>
+"
+fi
+
+write_html_page "$OUT/index.html" "${APP_NAME} v${APP_VERSION}" \
+"  <h1>${APP_NAME}</h1>
+  <p class=\"meta\">Version ${APP_VERSION} &middot; 5 rooms &middot; 25 levels &middot; Pure Bash + Unix tools</p>
   <p>A terminal escape-room puzzle game. Each level puts files in a temporary sandbox. Find the door code using standard shell commands and type <code>unlock CODE</code>.</p>
 
   <h2>Ubuntu / Debian / Kali Linux (APT, all architectures)</h2>
-  <pre><code>curl -fsSL ${PAGES_URL}/key.asc | sudo gpg --dearmor -o /etc/apt/keyrings/${PKG}.gpg
-echo "deb [signed-by=/etc/apt/keyrings/${PKG}.gpg] ${PAGES_URL}/apt stable main" | sudo tee /etc/apt/sources.list.d/${PKG}.list
+  <pre><code>sudo mkdir -p /etc/apt/keyrings
+curl -fsSL ${PAGES_URL}/key.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/${PKG}.gpg
+echo \"deb [signed-by=/etc/apt/keyrings/${PKG}.gpg] ${PAGES_URL}/apt stable main\" | sudo tee /etc/apt/sources.list.d/${PKG}.list
 sudo apt update
 sudo apt install ${PKG}</code></pre>
 
   <h2>Fedora / RHEL / Rocky / openSUSE (RPM)</h2>
   <pre><code>curl -fsSL ${PAGES_URL}/rpm/${PKG}.repo | sudo tee /etc/yum.repos.d/${PKG}.repo
 sudo dnf install ${PKG}</code></pre>
-  <p>Or install the noarch RPM directly from <a href="releases/">releases/</a>.</p>
+  <p>Or install the noarch RPM directly from <a href=\"releases/\">releases/</a>.</p>
 
   <h2>Any Linux, macOS, FreeBSD, OpenBSD, or Git Bash</h2>
   <pre><code>curl -fsSL ${PAGES_URL}/releases/${PKG}-${APP_VERSION}.tar.gz -o ${PKG}.tar.gz
@@ -149,12 +215,9 @@ cd ${PKG}-${APP_VERSION}
 
   <h2>Artifacts</h2>
   <ul>
-    <li><a href="releases/">Release packages and SHA256SUMS</a></li>
-    <li><a href="apt/">APT repository</a></li>
-    <li><a href="key.asc">GPG public key (key.asc)</a></li>
-  </ul>
-</body>
-</html>
-EOF
+    <li><a href=\"releases/\">Release packages and SHA256SUMS</a></li>
+    <li><a href=\"apt/\">APT repository</a></li>
+${rpm_nav}    <li><a href=\"key.asc\">GPG public key (key.asc)</a></li>
+  </ul>"
 
 printf 'GitHub Pages bundle ready at %s\n' "$OUT"
