@@ -1,0 +1,16 @@
+# Maintainer: Escape Terminal Maintainers <escape-terminal@covipel.dev>
+pkgname=escape-terminal
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Terminal escape-room puzzle game written in bash"
+arch=('any')
+url="https://github.com/HarshShinde0/escape-terminal"
+license=('MIT')
+depends=('bash>=4.0' 'coreutils' 'grep' 'findutils' 'diffutils')
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  bash install.sh --prefix /usr --destdir "${pkgdir}"
+}

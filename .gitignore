@@ -1,0 +1,22 @@
+# editor and OS files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# package build output
+/build/
+
+# secrets, env files, and GPG private keys (never push to public GitHub)
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.gpg
+*.asc
+private-key*
+*.secret
+
+# runtime / local state
+/.escape-terminal/

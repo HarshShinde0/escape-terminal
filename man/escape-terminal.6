@@ -1,0 +1,150 @@
+.TH ESCAPE-TERMINAL 6 "December 2026" "Escape Terminal 1.0.0" "Games Manual"
+.SH NAME
+escape-terminal \- terminal escape-room puzzle game written in bash
+.SH SYNOPSIS
+.B escape-terminal
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B escape-terminal
+locks you inside a five-room facility where every door needs a code.
+Each room has five levels, climbing from shell basics to multi-step CTF
+puzzles. Every level creates a temporary sandbox directory containing
+notes, logs, hidden tunnels, locked files, or scripts. You inspect and
+unlock them with real shell commands (`ls`, `cd`, `grep`, `find`,
+`chmod`, `diff`, `sort`, `uniq`, `base64`, and pipes), then run
+.B unlock CODE
+to advance.
+.PP
+All commands run inside a disposable directory created under
+.IR $TMPDIR
+(or
+.IR /tmp )
+and removed on exit. Your real filesystem is never modified.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show command-line options and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the application name and version, then exit.
+.TP
+.BI \-\-room " N"
+Start at room
+.I N
+(1\-5).
+.TP
+.BI \-\-level " N"
+Start at level
+.I N
+(1\-5).
+.TP
+.B \-\-resume
+Resume saved progress automatically.
+.TP
+.B \-\-new
+Start a new game from Room 1, Level 1.
+.TP
+.B \-\-reset\-save
+Delete saved progress and command history, then exit.
+.TP
+.B \-\-list\-rooms
+Print the list of rooms and exit.
+.TP
+.B \-\-no\-color
+Disable ANSI color output.
+.TP
+.B \-\-ascii
+Use plain ASCII borders instead of UTF-8 box characters.
+.TP
+.B \-\-plain
+Disable both colors and UTF-8 graphics.
+.TP
+.BI \-\-api " URL"
+Set the online API server URL (defaults to
+.IR $ESCAPE_API_URL ).
+.TP
+.BI \-\-register " [HANDLE]"
+Create an account (handle and password) for public leaderboards.
+.TP
+.BI \-\-login " [HANDLE]"
+Log in to an existing account and save a session token.
+.TP
+.B \-\-logout
+Revoke and delete the current session token.
+.TP
+.B \-\-online
+Play the ranked campaign through the online API server.
+.TP
+.B \-\-ctf
+Play server-hosted CTF rooms.
+.TP
+.B \-\-host
+Create a 5-player party and print its 1-time join code.
+.TP
+.BI \-\-join " CODE"
+Join a friend's party using a 1-time code.
+.TP
+.BI \-\-pack " NAME"
+Select party puzzle pack:
+.I campaign
+or
+.IR ctf .
+.TP
+.BI \-\-mode " TYPE"
+Select party mode:
+.I race
+or
+.IR coop .
+.TP
+.BI \-\-leaderboard " [SCOPE]"
+Show rankings for
+.IR global ,
+.IR ctf ,
+or
+.IR me .
+.SH IN-GAME COMMANDS
+.TP
+.B help
+List game commands and allowed sandbox utilities.
+.TP
+.B hint
+Show a hint for the current level (recorded in final stats).
+.TP
+.B look
+Redraw the room graphic and level prompt.
+.TP
+.B map
+Show overall room progress, command count, hints used, and system info.
+.TP
+.B party
+Show the live 5-player party scoreboard when in a multiplayer session.
+.TP
+.B board
+Show the online leaderboard for the active mode.
+.TP
+.B restart
+Rebuild the current level sandbox directory.
+.TP
+.B clear
+Clear the terminal screen.
+.TP
+.BI unlock " CODE"
+Test a numeric or word code against the current door lock.
+.TP
+.B quit
+Exit the game immediately.
+.SH ENVIRONMENT
+.TP
+.B NO_COLOR
+When set to any non-empty value, disables ANSI color output.
+.TP
+.B TMPDIR
+Directory used for temporary level sandboxes (defaults to
+.IR /tmp ).
+.TP
+.B XDG_STATE_HOME
+Directory used for persistent progress and command history
+(defaults to
+.IR ~/.local/state/escape-terminal ).
+.SH LICENSE
+MIT License.

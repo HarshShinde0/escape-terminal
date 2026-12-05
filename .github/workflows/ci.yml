@@ -1,0 +1,171 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    name: syntax (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use bash 5 on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      - name: Check bash version and syntax
+        run: |
+          bash --version | head -n 1
+          make syntax
+
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use bash 5 on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      - name: Use Node 24 for online API tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run test suite
+        run: make check
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Lint scripts
+        run: make lint
+
+  package-deb-and-apt:
+    name: per-arch deb & signed apt repo
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packaging dependencies
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev gnupg gzip
+
+      - name: Build per-architecture .deb packages
+        run: make deb-all
+
+      - name: Inspect built .deb packages
+        run: |
+          for arch in amd64 arm64 armhf i386 riscv64 ppc64el s390x; do
+            deb="build/escape-terminal_1.0.0_${arch}.deb"
+            test -f "$deb"
+            dpkg-deb --info "$deb" | grep -E "Package:|Version:|Architecture:"
+          done
+
+      - name: Install native .deb, verify CLI, and remove
+        run: |
+          HOST_ARCH="$(dpkg --print-architecture)"
+          sudo apt-get install -y "./build/escape-terminal_1.0.0_${HOST_ARCH}.deb"
+          escape-terminal --version
+          escape-terminal --list-rooms
+          test -f /usr/share/man/man6/escape-terminal.6.gz
+          test -f /usr/share/bash-completion/completions/escape-terminal
+          sudo apt-get remove -y escape-terminal
+
+      - name: Build and verify signed multi-arch APT repository
+        run: |
+          export GNUPGHOME
+          GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          gpg --batch --gen-key <<'GPG'
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Name-Real: ci-signing-test
+          Name-Email: ci@localhost
+          Expire-Date: 0
+          %commit
+          GPG
+          KEYID=$(gpg --list-keys --with-colons | awk -F: '/^pub/{print $5; exit}')
+          bash packaging/publish-gh-pages.sh --key "$KEYID" --url "https://example.github.io/escape-terminal"
+          for arch in amd64 arm64 armhf i386 riscv64 ppc64el s390x; do
+            pkg_index="build/gh-pages/apt/dists/stable/main/binary-${arch}/Packages"
+            test -f "$pkg_index"
+            test -f "${pkg_index}.gz"
+            grep -q "escape-terminal_1.0.0_${arch}.deb" "$pkg_index"
+          done
+          gpg --verify build/gh-pages/apt/dists/stable/Release.gpg build/gh-pages/apt/dists/stable/Release
+          gpg --verify build/gh-pages/apt/dists/stable/InRelease
+          test -f build/gh-pages/key.asc
+          test -f build/gh-pages/index.html
+          test -f build/gh-pages/.nojekyll
+
+      - name: Verify ARM64 .deb and Kali / Debian / Fedora containers
+        run: |
+          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes || true
+          docker run --rm --platform linux/arm64 -v "$PWD:/work" -w /work arm64v8/ubuntu:24.04 \
+            bash -c 'apt-get update && apt-get install -y ./build/escape-terminal_1.0.0_arm64.deb && escape-terminal --version && bash tests/run-tests.sh'
+          docker run --rm -v "$PWD:/work" -w /work kalilinux/kali-rolling \
+            bash -c 'apt-get update && apt-get install -y ./build/escape-terminal_1.0.0_amd64.deb && escape-terminal --version && bash tests/run-tests.sh'
+          docker run --rm -v "$PWD:/work" -w /work fedora:latest \
+            bash -c 'dnf install -y bash coreutils grep findutils diffutils && bash install.sh --prefix /usr && escape-terminal --version && bash tests/run-tests.sh'
+
+      - name: Upload built artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: escape-terminal-deb-apt
+          path: |
+            build/*.deb
+            build/*.tar.gz
+            build/gh-pages
+          if-no-files-found: error
+
+  package-rpm:
+    name: rpm & dnf repo
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rpmbuild and createrepo_c
+        run: sudo apt-get update && sudo apt-get install -y rpm createrepo-c
+
+      - name: Build .rpm and DNF repository
+        run: |
+          make rpm
+          rpm -qpi build/escape-terminal-*.noarch.rpm
+          rpm -qpl build/escape-terminal-*.noarch.rpm
+          make rpm-repo
+          test -f build/rpm-repo/repodata/repomd.xml
+          test -f build/rpm-repo/escape-terminal.repo
+
+      - name: Upload RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: escape-terminal-rpm
+          path: |
+            build/*.rpm
+            build/rpm-repo
+          if-no-files-found: error
