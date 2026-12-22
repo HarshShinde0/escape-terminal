@@ -2,7 +2,7 @@
   <img src="assets/escape-terminal.png" alt="Escape Terminal" width="180">
 </p>
 
-<h1 align="center">Escape Terminal</h1>
+
 
 <p align="center">
   <a href="https://github.com/HarshShinde0/escape-terminal/actions/workflows/ci.yml"><img src="https://github.com/HarshShinde0/escape-terminal/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
