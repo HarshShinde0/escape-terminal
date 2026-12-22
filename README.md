@@ -1,4 +1,16 @@
-# Escape Terminal
+<p align="center">
+  <img src="assets/escape-terminal.png" alt="Escape Terminal" width="180">
+</p>
+
+<h1 align="center">Escape Terminal</h1>
+
+<p align="center">
+  <a href="https://github.com/HarshShinde0/escape-terminal/actions/workflows/ci.yml"><img src="https://github.com/HarshShinde0/escape-terminal/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/HarshShinde0/escape-terminal/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-0969da.svg" alt="Release"></a>
+  <a href="https://www.gnu.org/software/bash/"><img src="https://img.shields.io/badge/Bash-4.0%2B-4EAA25.svg?logo=gnu-bash&logoColor=white" alt="Bash 4.0+"></a>
+  <a href="https://harshshinde0.github.io/escape-terminal/"><img src="https://img.shields.io/badge/APT%20%2F%20RPM-GitHub%20Pages-222222.svg?logo=githubpages&logoColor=white" alt="GitHub Pages"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
 
 An escape-room puzzle game played inside your terminal with real Bash commands.
 

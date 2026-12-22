@@ -57,6 +57,7 @@ write_html_page() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
+  <link rel="icon" type="image/png" href="${PAGES_URL}/escape-terminal.png">
   <style>
     :root { color-scheme: dark light; }
     body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-width: 820px; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; }
@@ -101,6 +102,7 @@ mkdir -p "$OUT/releases"
 touch "$OUT/.nojekyll"
 
 cp "$APP_DIR/install.sh" "$OUT/install.sh"
+[ -f "$APP_DIR/assets/escape-terminal.png" ] && cp "$APP_DIR/assets/escape-terminal.png" "$OUT/escape-terminal.png"
 
 # Tarball + checksums
 if [ ! -f "$BUILD_DIR/${PKG}-${APP_VERSION}.tar.gz" ]; then
